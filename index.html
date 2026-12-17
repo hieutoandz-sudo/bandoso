@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bản Đồ Số Bách Khoa - Giám Sát GPS & Quản Lý Cây Xanh</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+    <!-- THANH HEADER ĐỎ -->
+    <header class="app-header">
+        <div class="header-titles">
+            <h1 class="header-main-title">Bản Đồ Số Bách Khoa</h1>
+            <p class="header-sub-title">Giám sát GPS theo chu kỳ & Quản lý cây xanh</p>
+        </div>
+
+        <div class="header-controls">
+            <!-- Nút Bắt đầu / Kết thúc chu kỳ -->
+            <button id="btn-toggle-track" class="btn-cycle-toggle start">Bắt đầu chu kỳ</button>
+
+            <!-- Hộp chọn xem lại chu kỳ -->
+            <div class="cycle-select-wrap">
+                <label for="cycle-select">Xem lại chu kỳ:</label>
+                <select id="cycle-select">
+                    <option value="current">-- Đang theo dõi / Hiện tại --</option>
+                </select>
+            </div>
+
+            <!-- Nút Thêm cây, AI & Xóa hết cây -->
+            <button id="btn-add-tree" class="btn-tree-toggle">🌱 Thêm cây</button>
+            <button id="btn-open-ai" class="btn-ai-studio" onclick="window.openAiModal()" title="Gán nhãn YOLO, Train/ONNX & Gắn Vector cây">🤖 AI Cây Xanh</button>
+            <button id="btn-clear-trees" class="btn-danger" style="background: #8e24aa;" title="Xóa tất cả các cây con đã cắm">🗑️ Xóa hết cây</button>
+
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Tìm kiếm tòa nhà, địa điểm..." autocomplete="off">
+                <button id="search-btn">🔍</button>
+                <ul id="search-results" class="search-dropdown"></ul>
+            </div>
+
+            <!-- Nút Tắt chỉ đường vào header -->
+            <button id="btn-toggle-route" class="btn-route-toggle" style="display: none; background: #e67e22; color: white; border: none; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: bold; margin-left: 6px;">
+                Tắt chỉ đường
+            </button>
+
+            <!-- Nút Xóa tất cả chu kỳ -->
+            <button id="btn-clear-all" class="btn-danger">Xóa tất cả</button>
+        </div>
+
+        <!-- Dòng thông tin trạng thái chi tiết -->
+        <div class="status-bar" id="status-display">
+            Trạng thái: <span class="status-highlight">Sẵn sàng</span> | Chu kỳ hiện tại: Chu kỳ #0 | Quãng đường: 0 m | <span id="coordinate-status">Tọa độ: --</span>
+        </div>
+    </header>
+
+    <!-- Bản đồ hiển thị phía dưới -->
+    <div id="map"></div>
+
+    <!-- HỘP THOẠI CHỤP ẢNH & NHẬN DIỆN CÂY -->
+    <div id="tree-modal" class="tree-modal" style="display: none;">
+        <div class="tree-modal-content">
+            <div class="tree-modal-header">
+                <h3>📷 Nhận diện cây & Tải ảnh thực tế</h3>
+                <span class="tree-modal-close" onclick="window.closeTreeModal()">&times;</span>
+            </div>
+            <div class="tree-modal-body">
+                <input type="hidden" id="edit-tree-id">
+                
+                <div class="form-group">
+                    <label>Tên cây:</label>
+                    <input type="text" id="edit-tree-name" placeholder="Ví dụ: Cây Phượng vĩ bờ hồ">
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group col">
+                        <label>Mã số cây (Biển số):</label>
+                        <input type="text" id="edit-tree-code" placeholder="Ví dụ: HT-01">
+                    </div>
+                    <div class="form-group col">
+                        <label>Loài cây:</label>
+                        <select id="edit-tree-species">
+                            <option value="Lộc vừng">🌸 Cây Lộc vừng</option>
+                            <option value="Hoa sữa">🌼 Cây Hoa sữa</option>
+                            <option value="Cây sung">🍈 Cây Sung</option>
+                            <option value="Phượng vĩ">Phượng vĩ</option>
+                            <option value="Bằng lăng">Bằng lăng</option>
+                            <option value="Xà cừ">Xà cừ</option>
+                            <option value="Sấu">Sấu</option>
+                            <option value="Bàng">Bàng</option>
+                            <option value="Cọ cảnh">Cọ cảnh / Cau</option>
+                            <option value="Chưa xác định">Chưa xác định</option>
+                            <option value="Khác">Khác</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label>Đặc điểm nhận diện ngoài đời (để đối chiếu):</label>
+                    <textarea id="edit-tree-desc" rows="2" placeholder="Ví dụ: Thân nghiêng 30 độ về phía hồ, có 2 nhánh lớn chĩa đôi, vết sẹo ở gốc..."></textarea>
+                </div>
+
+                <div class="form-group">
+                    <p>Ảnh không được lưu trực tiếp vào bản đồ. Hãy nạp ảnh trong AI Cây Xanh để mã hóa thành vector gắn với cây.</p>
+                </div>
+            </div>
+            <div class="tree-modal-footer">
+                <button class="btn-cancel" onclick="window.closeTreeModal()">Hủy</button>
+                <button class="btn-save" onclick="window.saveTreeDetails()">💾 Lưu thông tin cây</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- HỘP THOẠI AI STUDIO (GÁN NHÃN YOLO, XUẤT ONNX, GẮN VECTOR & NHẬN DIỆN) -->
+    <div id="ai-modal" class="tree-modal" style="display: none;">
+        <div class="tree-modal-content ai-modal-content">
+            <div class="tree-modal-header" style="background: #1e3a8a;">
+                <h3>🤖 AI Cây Xanh (YOLO • ONNX • Vector Map)</h3>
+                <span class="tree-modal-close" onclick="window.closeAiModal()">&times;</span>
+            </div>
+
+            <div class="ai-tabs">
+                <button class="ai-tab-btn active" data-tab="label" onclick="window.switchAiTab('label')">🏷️ Gán nhãn YOLO</button>
+                <button class="ai-tab-btn" data-tab="pipeline" onclick="window.switchAiTab('pipeline')">⚙️ Train / ONNX & Vector</button>
+                <button class="ai-tab-btn" data-tab="recognize" onclick="window.switchAiTab('recognize')">🔍 Nhận diện từ ảnh</button>
+            </div>
+
+            <div class="tree-modal-body">
+                <!-- TAB 1: GÁN NHÃN YOLO -->
+                <div id="ai-tab-label" class="ai-tab-panel">
+                    <div class="form-row">
+                        <div class="form-group col">
+                            <label>Chọn cây trên bản đồ:</label>
+                            <select id="ai-label-tree-select" onchange="window.onAiTreeSelectChange()"></select>
+                        </div>
+                        <div class="form-group col">
+                            <label>Lớp nhãn (YOLO Class):</label>
+                            <select id="ai-label-class">
+                                <option value="Lộc vừng">🌸 Lộc vừng</option>
+                                <option value="Hoa sữa">🌼 Hoa sữa</option>
+                                <option value="Cây sung">🍈 Cây sung</option>
+                                <option value="Cây xanh khác">🍃 Cây xanh khác</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="ai-auto-ingest">
+                        <b>📚 Nạp nhiều ảnh cho cây đang chọn</b>
+                        <p>Chọn nhiều ảnh của cùng cây. Hệ thống gán loài theo lớp bạn chọn và tạo khung gần toàn ảnh (88%); đây là nhãn tham khảo, chưa phải mô hình YOLO đã học cách tìm cây. Có thể mã hóa vector ngay từ toàn ảnh; khi có YOLO ONNX, hệ thống sẽ cắt đúng cây trước khi mã hóa để giảm ảnh hưởng của nền. Ảnh nguồn và nhãn vẫn lưu riêng.</p>
+                        <div class="ai-camera-controls">
+                            <label class="btn-upload-file" style="background:#0f766e;">
+                                🖼️ Chọn nhiều ảnh
+                                <input type="file" id="ai-tree-images" accept="image/*" multiple style="display:none;">
+                            </label>
+                            <span id="ai-tree-images-count" class="ai-upload-count">Chưa chọn ảnh</span>
+                            <button type="button" id="ai-tree-images-submit" class="btn-save" style="background:#059669;" onclick="window.uploadTreeReferenceImages()">Tự gán nhãn + mã hóa vector</button>
+                        </div>
+                        <label style="display:inline-flex; align-items:center; gap:6px; font-size:11.5px; color:#0f172a; margin-top:6px; cursor:pointer;">
+                            <input type="checkbox" id="ai-auto-train-after-upload">
+                            ⚡ Tự động Train YOLO + Xuất ONNX + Mã hóa lại toàn bộ sau khi nạp xong ảnh
+                        </label>
+                        <div id="ai-batch-upload-status" class="ai-pipeline-log" aria-live="polite"></div>
+                        <div class="ai-saved-images">
+                            <div class="ai-saved-images-toolbar">
+                                <strong>Ảnh nguồn AI lưu riêng của cây đang chọn</strong>
+                                <div>
+                                    <button type="button" id="ai-tree-images-refresh">Tải lại</button>
+                                    <button type="button" id="ai-tree-images-delete-all" class="ai-delete-all">Xóa hết ảnh cây này</button>
+                                </div>
+                            </div>
+                            <div id="ai-tree-images-saved" class="ai-saved-images-grid">
+                                <div class="ai-empty-images">Chọn cây để xem ảnh đã lưu.</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px;">
+                        <label class="btn-upload-file" style="background:#2563eb;">
+                            📷 Tải ảnh cây để khoanh nhãn
+                            <input type="file" id="ai-label-file" accept="image/*" style="display:none;" onchange="window.handleAiLabelFileSelect(event)">
+                        </label>
+                        <button type="button" class="btn-outline-danger" onclick="window.clearAiCanvasBoxes()">↩️ Xóa khung</button>
+                        <span style="font-size:11.5px; color:#64748b;">(Kéo chuột trên ảnh để vẽ khung Bounding Box)</span>
+                    </div>
+
+                    <div class="ai-canvas-wrap">
+                        <canvas id="ai-label-canvas" width="540" height="300"></canvas>
+                    </div>
+
+                    <div style="display:flex; gap:8px; margin-top:10px;">
+                        <button type="button" class="btn-save" style="flex:1; background:#2563eb;" onclick="window.saveAiYoloAnnotation()">💾 Lưu nhãn YOLO (.txt + DB)</button>
+                        <button type="button" class="btn-save" style="flex:1; background:#059669;" onclick="window.encodeSelectedTreeVector()">🧠 Mã hóa ONNX & Gắn Vector vào cây</button>
+                    </div>
+                </div>
+
+                <!-- TAB 2: PIPELINE TRAIN / XUẤT ONNX / GẮN VECTOR -->
+                <div id="ai-tab-pipeline" class="ai-tab-panel" style="display:none;">
+                    <div id="ai-status-cards" class="ai-status-grid"></div>
+                    <div class="ai-autotrain-box">
+                        <div class="ai-autotrain-header">
+                            <strong>🚀 Tự động Train YOLO (.pt) → Xuất ONNX → Mã hóa lại Vector</strong>
+                            <span id="ai-train-stage-badge" class="ai-train-badge">Sẵn sàng</span>
+                        </div>
+                        <div class="ai-autotrain-controls">
+                            <label>Model gốc:
+                                <select id="ai-train-base-model">
+                                    <option value="yolo11n.pt">YOLO11n (Nhẹ, nhanh)</option>
+                                    <option value="yolov8n.pt">YOLOv8n</option>
+                                </select>
+                            </label>
+                            <label>Số Epochs:
+                                <input type="number" id="ai-train-epochs" value="30" min="1" max="300" style="width:60px;">
+                            </label>
+                            <button type="button" id="ai-btn-auto-train" class="btn-save" style="flex:1; background:#dc2626;" onclick="window.startAutoTrainPipeline()">🚀 Chạy Auto-Train YOLO &amp; ONNX</button>
+                        </div>
+                        <pre id="ai-train-log-box" class="ai-train-log-box" style="display:none;"></pre>
+                    </div>
+                    <div style="display:flex; gap:8px; margin-top:10px;">
+                        <button type="button" class="btn-save" style="flex:1; background:#0f766e;" onclick="window.exportLightVectorEncoder()">🧠 Tạo encoder vector nhẹ</button>
+                        <button type="button" class="btn-save" style="flex:1; background:#0284c7;" onclick="window.buildYoloDataset()">📦 Xuất Dataset YOLO (data.yaml)</button>
+                        <button type="button" class="btn-save" style="flex:1; background:#15803d;" onclick="window.encodeAllTreesVector()">🔗 Mã hóa &amp; Gắn Vector toàn bộ cây</button>
+                    </div>
+                    <p class="ai-light-encoder-note">Không có YOLO thì encoder vẫn so vector từ toàn khung như trước; hãy để cây chiếm phần lớn ảnh. YOLO ONNX giúp tìm và cắt cây, đồng thời từ chối ảnh không có cây. Sau khi đổi model, hãy mã hóa lại ảnh tham chiếu.</p>
+                    <div id="ai-pipeline-log" class="ai-pipeline-log"></div>
+                    <div class="ai-cli-box">
+                        <b>Lệnh chạy Train YOLO (.pt) & Xuất ONNX (.onnx) trong thư mục <code>D:\bandoso\ai</code>:</b>
+                        <pre>1. Cài môi trường AI:  ai\setup_ai.bat
+2. Gán nhãn & xuất data: python ai\1_label_tool.py --mode export
+3. Train YOLO (.pt):     python ai\2_train_yolo.py --epochs 50
+4. Xuất .pt -> .onnx:    python ai\3_export_onnx.py
+5. Mã hóa & gắn Vector:  python ai\4_encode_and_sync_db.py --all</pre>
+                    </div>
+                </div>
+
+                <!-- TAB 3: NHẬN DIỆN CÂY TỪ ẢNH BẰNG ONNX + VECTOR -->
+                <div id="ai-tab-recognize" class="ai-tab-panel" style="display:none;">
+                    <div class="ai-camera-heading">
+                        <b>Nhận diện trực tiếp bằng camera</b>
+                        <span>Có YOLO thì cắt cây trước khi so vector; chưa có YOLO thì so toàn ảnh. Duy nhất 1 cây &gt; 90% thì đưa ra luôn; khoảng 80%–90% (hoặc nhiều cây trùng ngưỡng / &lt; 80%) sẽ yêu cầu quay 3 cây liền kề rồi chọn nhóm cao nhất (50% cây mục tiêu + 25% mỗi cây kề).</span>
+                    </div>
+                    <div id="ai-camera-stage" class="ai-camera-stage">
+                        <video id="ai-camera-video" autoplay playsinline muted></video>
+                        <canvas id="ai-camera-overlay"></canvas>
+                        <div id="ai-camera-empty" class="ai-camera-empty">Bật camera rồi hướng vào thân và tán cây.</div>
+                        <div id="ai-camera-live-info" class="ai-camera-live-info" aria-live="polite"></div>
+                    </div>
+                    <div class="ai-camera-controls">
+                        <button type="button" id="ai-camera-start" class="btn-save" style="background:#059669;">📷 Bật camera</button>
+                        <label class="btn-upload-file" style="background:#0284c7;" title="Chọn video quay ngoài trời (.mp4, .mov, .webm) để test thời gian thực">
+                            🎞️ Test bằng video quay
+                            <input type="file" id="ai-video-file" accept="video/*" style="display:none;">
+                        </label>
+                        <button type="button" id="ai-camera-switch" class="btn-cancel" disabled title="Chuyển giữa camera trước / sau hoặc webcam khác">🔄 Đổi camera</button>
+                        <button type="button" id="ai-camera-flip" class="btn-cancel" disabled title="Lật gương khung hình trái/phải">🪞 Lật gương</button>
+                        <button type="button" id="ai-camera-stop" class="btn-cancel" disabled>⏹️ Dừng</button>
+                        <button type="button" id="ai-camera-panorama" class="btn-save" style="background:#7c3aed; display:none;">🌳 Chụp toàn cảnh 3 cây</button>
+                    </div>
+                    <div class="ai-camera-options">
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#334155;">
+                            Chế độ quét:
+                            <select id="ai-scan-mode" style="padding:3px 6px; border:1px solid #cbd5e1; border-radius:4px; font-size:12px;">
+                                <option value="single">🔍 1 cây (&gt; 90% chốt, khác thì báo 3 cây)</option>
+                                <option value="panorama">🌳 Toàn cảnh 3 cây liền kề liên tục</option>
+                            </select>
+                        </label>
+                        <label style="display:inline-flex; align-items:center; gap:5px; font-size:12px; color:#334155; cursor:pointer;">
+                            <input type="checkbox" id="ai-scan-continuous" checked>
+                            🔄 Tự quét liên tục theo thời gian thực
+                        </label>
+                    </div>
+                    <div id="ai-camera-status" class="ai-camera-status" aria-live="polite">Kết quả sẽ hiện trên khung camera và kèm tọa độ cây trên bản đồ.</div>
+                    <div id="ai-camera-results" class="ai-camera-results"></div>
+
+                    <div class="ai-recognize-separator"><span>Hoặc nhận diện một ảnh đã chụp</span></div>
+                    <div class="ai-camera-controls">
+                        <label class="btn-upload-file" style="background:#7c3aed;">
+                            Chọn ảnh cây
+                            <input type="file" id="ai-recognize-file" accept="image/*" capture="environment" style="display:none;" onchange="window.handleAiRecognizeFile(event)">
+                        </label>
+                        <button type="button" id="ai-recognize-submit" class="btn-save" style="background:#059669;" onclick="window.runAiRecognizeTree()">🔍 Nhận diện ảnh</button>
+                        <button type="button" id="ai-recognize-panorama-submit" class="btn-save" style="background:#7c3aed; display:none;" onclick="window.choosePanoramaRecognitionImage()">🌳 Chọn ảnh toàn cảnh 3 cây</button>
+                    </div>
+                    <div id="ai-recognize-preview-wrap" class="ai-recognize-preview-wrap" style="display:none;">
+                        <img id="ai-recognize-preview" src="" alt="Ảnh cây chờ nhận diện">
+                        <div id="ai-recognize-image-frame" class="ai-recognize-image-frame" style="display:none;"></div>
+                        <div id="ai-recognize-image-info" class="ai-recognize-image-info" style="display:none;" aria-live="polite"></div>
+                    </div>
+                    <div id="ai-recognize-results"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- HỘP THOẠI XEM ẢNH LỚN (LIGHTBOX) -->
+    <div id="image-lightbox" class="image-lightbox" style="display: none;" onclick="this.style.display='none'">
+        <span class="lightbox-close">&times;</span>
+        <img id="lightbox-img" src="" alt="Ảnh cây thực tế">
+        <div id="lightbox-caption" class="lightbox-caption"></div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script type="module" src="js/app.js"></script>
+</body>
+</html>

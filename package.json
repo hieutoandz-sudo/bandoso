@@ -1,0 +1,14 @@
+
+{
+  "name": "bandoso",
+  "version": "1.0.0",
+  "description": "Ban do so Bach Khoa",
+  "private": true,
+  "scripts": {
+    "dev": "concurrently -n BACKEND,FRONTEND \"npm.cmd run dev --prefix server\" \"live-server --port=5500 --open=/index.html --watch=index.html,style.css,js,export.geojson\""
+},
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "live-server": "^1.2.2"
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "model_name": "mobilenet_v3_small_imagenet_fullframe_v1",
+  "source_weights": "torchvision MobileNet_V3_Small_Weights.DEFAULT",
+  "embedding_dim": 576,
+  "encoder_imgsz": 224,
+  "yolo_imgsz": 640,
+  "classes": [
+    "Lộc vừng",
+    "Hoa sữa",
+    "Cây sung",
+    "Cây xanh khác"
+  ],
+  "detector_enabled": false,
+  "exported_at": "2026-12-17T07:50:49.664212+00:00"
+}

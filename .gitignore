@@ -1,0 +1,26 @@
+# Node.js dependencies
+node_modules/
+server/node_modules/
+
+# Python runtime & cache (rất nặng, cài lại bằng ai/setup_ai.bat)
+ai/python-runtime/
+ai/__pycache__/
+*.pyc
+*.pyo
+
+# Dữ liệu train tạm, ảnh upload & model trọng số lớn
+ai/runs/
+ai/dataset/images/
+ai/dataset/labels/
+ai/raw_images/
+ai/models/*.pt
+server/uploads/
+ai/annotations/*.txt
+ai/annotations/*.json
+
+# Logs & Environment / IDE
+*.log
+.env
+.vscode/
+.DS_Store
+Thumbs.db
